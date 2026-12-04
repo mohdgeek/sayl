@@ -281,3 +281,30 @@ def test_show_running_false_when_nothing_listens(tmp_path):
     cfg = Config(str(tmp_path / "cfg.json"))
     cfg["port"] = 1
     assert setup_tools.show_running(cfg) is False
+
+
+# ── استثناءات البروكسي في ويندوز ──
+
+PSIPHON_OVERRIDE = ("<local>;10.*;172.16-31.*;192.168.*;169.254.*;[fc*];[fd*];[fe8*];[fe9*];"
+                    "[fea*];[feb*];*.lan;localhost")
+
+
+@pytest.mark.parametrize("host", ["anisfm.pp.ua", "a.com", "cdn.example.org", "fe.net", "radio.anisfm.vip"])
+def test_ipv6_override_patterns_do_not_bypass_normal_sites(host):
+    from sayl.proxies import bypass_override
+    assert not bypass_override(host, PSIPHON_OVERRIDE)
+
+
+@pytest.mark.parametrize("host", ["intranet", "localhost", "192.168.1.5", "10.0.0.2", "nas.lan",
+                                  "192.168.1.5:8080", "[fe80::1]"])
+def test_local_hosts_still_bypass(host):
+    from sayl.proxies import bypass_override
+    assert bypass_override(host, PSIPHON_OVERRIDE)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="ويندوز فقط")
+def test_requests_uses_the_patched_bypass():
+    import requests.utils
+    from sayl import proxies
+    proxies.install()
+    assert requests.utils.proxy_bypass is proxies.proxy_bypass
